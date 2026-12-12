@@ -1,0 +1,35 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "PayFix: Build C++17 backend",
+      "type": "shell",
+      "command": "g++",
+      "args": ["-std=c++17", "-O2", "-Wall", "-Wextra", "src/main.cpp", "-o", "payfix"],
+      "windows": {"args": ["-std=c++17", "-O2", "-Wall", "-Wextra", "src/main.cpp", "-o", "payfix.exe", "-lws2_32"]},
+      "options": {"cwd": "${workspaceFolder}"},
+      "problemMatcher": ["$gcc"],
+      "group": {"kind": "build", "isDefault": true}
+    },
+    {
+      "label": "PayFix: Run server",
+      "type": "shell",
+      "command": "./payfix",
+      "windows": {"command": ".\\payfix.exe"},
+      "args": ["8080"],
+      "dependsOn": "PayFix: Build C++17 backend",
+      "options": {"cwd": "${workspaceFolder}"},
+      "problemMatcher": []
+    },
+    {
+      "label": "PayFix: Run core tests",
+      "type": "shell",
+      "command": "./payfix",
+      "windows": {"command": ".\\payfix.exe"},
+      "args": ["--test"],
+      "dependsOn": "PayFix: Build C++17 backend",
+      "options": {"cwd": "${workspaceFolder}"},
+      "problemMatcher": []
+    }
+  ]
+}

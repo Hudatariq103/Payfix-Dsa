@@ -1,0 +1,8 @@
+payfix
+payfix.exe
+payfix-tests.exe
+build/
+*.o
+*.obj
+*.log
+__pycache__/
