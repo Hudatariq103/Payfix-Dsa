@@ -1,134 +1,171 @@
-# PayFix — Failed Bank Payment Recovery & Dispute Tracker
+# PayFix – Payment Complaint Management System
 
-Air University Islamabad · CS214 Data Structures & Algorithms · BSIT-3B
+**Data Structures & Algorithms (CS214)**  
+Air University Islamabad
 
-Group: Huda Tariq (2502125), Taha Tariq (2502077), Hadia Aziz (2502089)  
-Instructor: Professor Hafiz Muhammad Jalal
+PayFix is a web-based payment complaint management system developed using C++17, HTML, CSS, and JavaScript. It simulates how a bank support team can register failed payment complaints, manage disputes, prioritize urgent cases, track complaint history, and process resolutions.
 
-PayFix is a **local educational simulation**, not a banking service. The web interface follows the approved purple, lavender, mint, peach and white concept. All records and DSA operations are controlled by C++17. HTML, CSS and JavaScript render the pages, forms, charts and live DSA visualizations.
+The project demonstrates the practical implementation of Data Structures and Algorithms through a working application with an interactive dashboard and visual DSA demonstrations.
 
-## Quick start — Windows (recommended)
+## Features
 
-1. Extract the ZIP into a folder. Open the **PayFix** folder in VS Code (`File > Open Folder`).
-2. Make sure a C++17-capable MinGW-w64 `g++` is installed and in PATH. In the VS Code terminal, run `g++ --version` to check. The VS Code C/C++ extension alone does not install a compiler.
-3. Double-click **START_PAYFIX.bat**. It compiles the backend and starts the server.
-4. Open **http://127.0.0.1:8080** in Chrome or Edge. Keep the terminal window open.
-5. Select **Explore with demo account**, or sign in with username `demo` and password `payfix`.
+- Dashboard with complaint statistics and activity overview.
+- Register new complaints with automatically generated IDs.
+- View, search, and filter payment complaints.
+- Search complaints using Complaint ID and Transaction ID.
+- Process urgent complaints before routine complaints.
+- Maintain complaint status history.
+- Undo previous status changes.
+- Approve or reject complaints with resolution notes.
+- Generate reports sorted by payment amount.
+- Export complaint reports to CSV.
+- Visualize the internal working of different data structures.
+- Preloaded sample complaints for demonstration.
 
-No Node.js, npm, Python, React, database, paid API, Live Server extension or Internet connection is required to run PayFix. Do **not** open `web/index.html` directly or use Live Server: the C++ server must serve the page and API together.
+## Data Structures & Algorithms
 
-### Manual Windows build (VS Code terminal / PowerShell)
+The project implements the following concepts manually in C++:
 
-```powershell
-g++ -std=c++17 -O2 -Wall -Wextra src/main.cpp -o payfix.exe -lws2_32
-.\payfix.exe
-```
-
-If port 8080 is already occupied, stop this server if running, then use `.\payfix.exe 8081`, or run `START_PAYFIX.bat 8081` from CMD and open `http://127.0.0.1:8081`. The exact PowerShell command is:
-
-```powershell
-.\payfix.exe 8081
-```
-
-### Linux / macOS with g++ (C++17)
-
-```sh
-./start.sh
-# Or manually:
-g++ -std=c++17 -O2 -Wall -Wextra src/main.cpp -o payfix
-./payfix
-```
-
-### CMake / Visual Studio C++ alternative
-
-With CMake and a C++17 toolchain installed:
-
-```sh
-cmake -S . -B build
-cmake --build build --config Release
-```
-
-Run the generated `payfix` binary from the **project root**, not the build directory, because the HTTP adapter serves files under `web/`. With a Visual Studio multi-configuration generator on Windows, use `.\build\Release\payfix.exe`. With a single-configuration generator, the executable may be directly in `build/`.
-
-## What is included
-
-| Screen | What you can do |
+| Data Structure / Algorithm | Implementation |
 |---|---|
-| Welcome | Enter the illustrative demo workspace |
-| Dashboard | See live counts, trend line, donut distribution, queue counts and recent cases |
-| Register complaint | Validate input and create a unique PF ID |
-| All complaints | Filter by ID, name, transaction, issue, urgency or status |
-| Processing queue | Process the actual next urgent or routine case |
-| Search complaint | Search by complaint ID through the BST; optional hash lookup by transaction ID below the tree |
-| Complaint details | Review metadata, resolve/reject, inspect status stack and undo |
-| Reports | Descending amount report from stable insertion sort; export CSV |
-| DSA visualizer | Five interactive tabs for the real linked list, BST, queues, stack and sorting |
-| Settings | Reduced motion, reset demo and project information |
+| Singly Linked List | Stores and manages complaint records. |
+| Queue | Maintains urgent and routine complaint processing order. |
+| Stack | Stores previous complaint statuses and supports undo. |
+| Binary Search Tree | Searches complaints using unique IDs. |
+| Hash Table | Searches complaints using transaction IDs. |
+| Insertion Sort | Sorts complaints by disputed payment amount. |
 
-## Simplified architecture
+The application also provides visual demonstrations of these structures to help understand how they work internally.
 
-The original interface and features remain unchanged. For the viva, read **src/payfix.hpp** and **DSA_GUIDE.md** first. The backend now separates the six algorithms and business actions from web formatting.
+## Technologies Used
 
-- `payfix.hpp`: core DSA and complaint operations.
-- `support.hpp`: validation, exact currency parsing, timestamps and JSON escaping.
-- `payfix_web.hpp`: adapter, sample data, JSON responses and animation frames.
-- `main.cpp`: local HTTP server and original automated core tests.
+- C++17
+- HTML5
+- CSS3
+- JavaScript
+- CMake
+- Python (optional testing scripts)
 
-Registration appends to the linked list and queues a complaint pointer. Processing dequeues that pointer and pushes its previous status, without a BST search. Resolution and undo use an ordinary sequential-ID pointer array. The status stack is a two-item array. BST and hash indexes add pending records on demand (the state response includes a BST snapshot). The separate audit trail retains events, and all previous status transitions, undo behavior, validation and report ordering are preserved. All six core DSA concepts are implemented manually; a standard vector is used only for the supporting activity log.
+## Project Structure
 
-## File structure
-
-```
+```text
 PayFix/
-  START_PAYFIX.bat          Windows start/compile
-  RUN_TESTS.bat             Windows core tests
-  start.sh                  Linux/macOS start/compile
-  CMakeLists.txt            Optional CMake build
-  .vscode/tasks.json        Build and run tasks in VS Code
-  src/
-    payfix.hpp              Core DSA and simplified complaint operations
-    support.hpp             Input validation and formatting helpers
-    payfix_web.hpp          JSON adapter and sample data
-    main.cpp                Local HTTP server, API routes, 24 core tests
-  web/
-    index.html              Application entry point
-    styles.css              Approved theme, responsive layout and animations
-    app.js                  UI pages, charts, API requests and DSA visualizations
-    favicon.svg             PayFix mark
-  tests/
-    api_test.py             Optional stdlib Python HTTP smoke test (fresh server)
-    browser_test.py         Optional offline browser integration harness
-    QA_RESULTS.md           Verification notes
-  previews/                 Actual code renders using C++ demo snapshots
-  DSA_GUIDE.md              Complexity, viva notes, API map and demo sequence
-  README.md                 This file
+│
+├── src/
+│   ├── main.cpp
+│   ├── payfix.hpp
+│   ├── payfix_web.hpp
+│   └── support.hpp
+│
+├── web/
+│   ├── index.html
+│   ├── styles.css
+│   ├── app.js
+│   └── favicon.svg
+│
+├── tests/
+│   ├── api_test.py
+│   ├── browser_test.py
+│   └── QA_RESULTS.md
+│
+├── previews/
+│
+├── CMakeLists.txt
+├── DSA_GUIDE.md
+├── README.md
+├── START_PAYFIX.bat
+├── RUN_TESTS.bat
+└── start.sh
 ```
 
-## Test the project
+## How to Run the Project
 
-On Windows, double-click `RUN_TESTS.bat`. Alternatively, after compiling, run:
+### Windows
 
-```powershell
-.\payfix.exe --test
+**Requirements:**
+- Windows
+- MinGW-w64 with a C++17-compatible GCC compiler
+
+**Steps:**
+
+1. Download or clone the repository.
+2. Open the extracted project folder.
+3. Double-click `START_PAYFIX.bat`.
+4. Wait for the C++ backend to compile and start.
+5. Open your browser and visit:
+
+```text
+http://127.0.0.1:8080
 ```
 
-On Linux/macOS: `./payfix --test`.
+Keep the terminal window open while using PayFix.
 
-Optional testing tools (not needed for running the website): `python tests/api_test.py ./payfix` on Linux, or `python tests/api_test.py .\payfix.exe` on Windows. This launches a separate short-lived server on a free local port and does not modify your running instance. For browser verification, see `tests/QA_RESULTS.md`.
+### Linux
 
-## Demo limits and scope decisions
+Make sure GCC with C++17 support is installed.
 
-- Sample data is created on server start. It is kept in memory, intentionally matching the original proposal. Browser reloads retain it while the server stays open; restarting the server or resetting the demo recreates the 12 seed cases. IDs are unique within a running demo dataset, not across resets.
-- The login screen is **demo-only**, implemented client-side to match the approved visual design. It is not authentication or authorization; the API is accessible to local processes. Do not enter real payment or customer data.
-- The server binds only to IPv4 loopback (127.0.0.1); no production hosting, HTTPS, real refunds, real bank connections, database, account management, or external APIs.
-- Maximum 500 cases per demo dataset; sort animation supports up to 50 cases (the full report supports all 500). This keeps the course demonstration responsive. The BST is intentionally not self-balancing.
-- The original proposal was console-only and excluded a web frontend. This implementation changes that presentation scope to the approved browser GUI while retaining the specified DSA concepts. Confirm the revised presentation scope with your instructor if required.
-- For development, use a single browser tab/workspace. The application is a local single-process simulation, not a multi-user production system.
+Run:
 
-See `DSA_GUIDE.md` for a viva-ready explanation of each structure, complexity, and a recommended demonstration sequence.
+```bash
+chmod +x start.sh
+./start.sh
+```
 
-## Minor hashing addition
+Then open:
 
-Open **Search complaint**, scroll to **Transaction ID lookup**, and enter `TXN-5248`. The result shows PF-1008, the actual bucket (74 of indices 0–100), key comparisons and the selected bucket chain. The polynomial hash uses `h = (31*h + character) % 101`; separate chaining handles collisions and repeated references. The main BST search and five DSA visualizer tabs are unchanged.
+```text
+http://127.0.0.1:8080
+```
 
-The earlier GCC 6.3 inline-variable error is addressed by replacing the namespace-level inline array with a static const array. This refactored version also builds with C++14 on the Linux test compiler; Windows GCC 6.3 itself remains unverified. If necessary, use `g++ -std=c++14 -O2 src/main.cpp -o payfix.exe -lws2_32`. Existing screenshots show the original layout, before the small hash card.
+## Demo Login
+
+Use the following credentials to access the application:
+
+| Field | Credentials |
+|---|---|
+| Username | demo |
+| Password | payfix |
+
+## Testing
+
+The project includes automated tests for checking the backend functionality and application workflows.
+
+Testing covers:
+
+- Complaint registration and validation.
+- Unique complaint ID generation.
+- Urgent-first queue processing.
+- BST searching and traversal.
+- Transaction ID hashing and collision handling.
+- Stack operations and undo functionality.
+- Insertion sort and report generation.
+- Input validation and error handling.
+
+Additional testing details are available in `tests/QA_RESULTS.md`.
+
+## Project Documentation
+
+The repository also includes:
+
+- **DSA_GUIDE.md:** Explanation of the data structures, algorithms, operations, and complexity analysis.
+- **tests/QA_RESULTS.md:** Testing results and verification details.
+- **previews/:** Screenshots of the application and DSA visualizations.
+
+## Project Team
+
+**Class:** BSIT – 3B
+
+- Huda Tariq
+- Taha Tariq
+- Hadia Aziz
+
+**Course:** CS214 – Data Structures & Algorithms  
+**Instructor:** Professor Hafiz Muhammad Jalal
+
+## Project Purpose
+
+PayFix was developed as an academic project to demonstrate how different data structures and algorithms can be applied to a practical problem.
+
+It combines complaint management with DSA implementations, making it easier to understand how linked lists, queues, stacks, binary search trees, hash tables, and sorting algorithms work together in a real-world inspired scenario.
+
+**Note:** PayFix is an educational simulation. It does not connect to real banks, process actual payments, or issue real refunds. Complaint records are stored in memory and are reset when the application restarts.
