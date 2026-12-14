@@ -1,5 +1,5 @@
 // PayFix local HTTP adapter. All domain logic lives in payfix.hpp.
-#include "payfix.hpp"
+#include "payfix_web.hpp"
 #include <iostream>
 #include <fstream>
 #include <map>
@@ -59,6 +59,7 @@ Response serve(const Request& r,unique_ptr<PayFixSystem>& app,int port){
         if(r.method=="GET"){
             if(r.path=="/api/state")return json(app->state());
             if(r.path=="/api/search")return json(app->searchJson(pf::parseId(val(fields(r.query),"id"))));
+            if(r.path=="/api/transaction")return json(app->transactionJson(val(fields(r.query),"txnId")));
             if(r.path=="/api/report")return json(app->report(val(fields(r.query),"trace")=="1"));
         }else if(r.method=="POST"){
             string origin=val(r.headers,"origin");if((!origin.empty()&&origin!="http://"+host)||val(r.headers,"x-payfix-request")!="1")return error(403,"Only the local PayFix interface can change records.");

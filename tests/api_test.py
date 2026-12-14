@@ -88,6 +88,19 @@ try:
     code, r = api('register', form)
     cid = r['id']
     check(code == 201 and cid == 1013 and complaint(snapshot(), cid)['amountPaisa'] == 125099, 'Register exact currency amount and ID')
+    # The hash index is an additional lookup, not the BST or a list scan.
+    def hash_bucket(key):
+        h = 0
+        for ch in key.upper():
+            h = (h * 31 + ord(ch)) % 101
+        return h
+    def lookup(key):
+        return api('transaction?' + urllib.parse.urlencode({'txnId': key}))
+    code, h = lookup('  txn-qa  ')
+    check(code == 200 and h['key'] == 'TXN-QA' and h['bucket'] == hash_bucket('TXN-QA') and [c['id'] for c in h['matches']] == [cid], 'Hash lookup normalizes key and indexes new complaint')
+    check([c['id'] for c in lookup('TXN-5248')[1]['matches']] == [1008], 'Hash index includes seeded complaints')
+    check(lookup('unknown-reference')[1]['matches'] == [], 'Hash lookup miss')
+    check(lookup('bad reference')[0] == 400, 'Hash key validation')
     check(api('resolve', {'id':cid,'outcome':'Resolved','note':'Bad transition'})[0] == 400, 'Registered case cannot bypass queue')
     code, r = api('process', {})
     first = r['id']
@@ -113,6 +126,15 @@ try:
     check(api('process', {})[0] == 400, 'Queues drain safely; empty process rejected')
     check(api('reset', {})[0] == 200 and len(snapshot()['complaints']) == 12, 'Demo reset')
     invariant(snapshot())
+    collision = next('COLLIDE-'+str(i) for i in range(1000) if hash_bucket('COLLIDE-'+str(i)) == hash_bucket('TXN-QA'))
+    first_id = api('register', form)[1]['id']
+    other_id = api('register', {**form, 'txnId':collision})[1]['id']
+    duplicate_id = api('register', form)[1]['id']
+    h = lookup('TXN-QA')[1]
+    check({c['id'] for c in h['matches']} == {first_id, duplicate_id} and any(n['id']==other_id and not n['match'] for n in h['chain']) and h['comparisons']==len(h['chain']), 'Separate chaining distinguishes collisions and returns duplicate keys')
+    check([c['id'] for c in lookup(collision)[1]['matches']] == [other_id], 'Colliding key remains independently searchable')
+    api('reset', {})
+    check(lookup('TXN-QA')[1]['matches'] == [] and lookup('TXN-5248')[1]['matches'][0]['id']==1008, 'Reset rebuilds hash index')
     print(f'ALL {passed} HTTP TESTS PASSED')
 finally:
     server.terminate()

@@ -1,84 +1,54 @@
-# PayFix — DSA implementation and viva guide
+# PayFix - simple DSA viva guide
 
-## 1. Design and actual code
+The website and every existing feature remain. Study `src/payfix.hpp` first. `src/support.hpp` handles ordinary input checking, currency, time and JSON escaping; `src/payfix_web.hpp` formats output for the browser and loads the sample data; `src/main.cpp` is the HTTP connection. The last three files are supporting infrastructure, not additional DSA algorithms.
 
-The five concepts in the original proposal remain the basis of the application. The browser is only a GUI. C++ owns every complaint and performs the assessed operations.
+## Operations: what to explain
 
-### Singly linked list (`ComplaintList`)
-
-A `Node` stores a pointer to a `Complaint` and a pointer to the next node. `head_` starts traversal; `tail_` makes appending O(1). The list owns each complaint and deletes it on destruction. `json()` traverses the list in registration order. The All Complaints page and Linked List visualizer display this returned order.
-
-### Two ordinary FIFO queues (`IdQueue`)
-
-A manually linked queue maintains `front_`, `rear_`, and `count_`. `enqueue()` inserts at the rear; `dequeue()` removes the front and frees its node. `PayFixSystem::processNext()` chooses the urgent queue if nonempty; otherwise it chooses the routine queue. It searches the complaint ID in the BST, pushes its previous status, changes it to Under Review and removes its ID from the queue.
-
-This is **not a heap priority queue**. The design implements urgency using two ordinary FIFO queues, in accordance with the original proposal's syllabus restriction. When undo restores a Registered case, `restore()` inserts its ID at the correct original registration position (O(q), where q is queue length). This avoids duplicate IDs and FIFO violations.
-
-### Binary search tree (`ComplaintBST`)
-
-Each tree node stores the complaint ID, a non-owning pointer to the complaint, and pointers to left and right children. Smaller IDs go left and larger IDs go right. `search()` compares one node at a time. It can emit the actual visited path and comparison count. `ordered()` is recursive in-order traversal. The visualizer receives the exact tree shape from C++.
-
-The initial twelve records are registered in chronological order, then their BST index is inserted in mixed order to provide an informative demo tree. New records receive sequential IDs. The tree is not balanced, so search may degrade to O(n) as it becomes skewed. This limitation is displayed in the UI.
-
-### Status stack (`StatusStack`)
-
-A complaint owns a linked stack. Each snapshot contains the previous status, resolution note and status timestamp. `push()` links a new node to the top. `pop()` removes the top and returns the snapshot. Undo restores this previous state and frees the popped node. A second linked list, `AuditTrail`, preserves the recorded events including Undo actions; it is deliberately separate from the reversible stack.
-
-### Insertion sort (`PayFixSystem::report`)
-
-The controller copies complaint pointers from the linked list into a temporary dynamically allocated C-style array. For every index i from 1 to n-1, it saves a key, shifts smaller amounts to the right, then inserts the key at its correct position. The comparison is strictly less than the key to preserve the order of equal amounts. `report(true)` captures actual snapshots after each complete insertion pass, cumulative comparisons and shifts. JavaScript animates those snapshots; it does not sort the complaint amounts itself. The underlying list is unchanged.
-
-## 2. Complexity (n = complaints, h = BST height, q = queue length)
-
-| Operation | Time | Notes |
+| Operation | Main concepts | Simple explanation |
 |---|---|---|
-| Linked list append | O(1) | Tail pointer |
-| Linked list traversal | O(n) | Visits every node |
-| Queue enqueue / dequeue | O(1) | Front and rear pointers |
-| BST search / insert | O(h) | Typical reasonably balanced O(log n), worst O(n) |
-| Registration | O(h) | List append + BST insert + queue enqueue |
-| Process next case | O(h) | Queue choice/dequeue O(1), BST lookup O(h) |
-| Status push / pop | O(1) | After finding the complaint |
-| Resolution | O(h) | BST lookup + stack push |
-| Undo | O(h) normally; O(h + q) if restored to Registered | Correct FIFO reinsertion |
-| In-order tree listing | O(n) | Recursive traversal |
-| Insertion sort | Best O(n), average/worst O(n^2) | Temporary pointer array O(n) |
-| Sort trace | O(n^2) output space | One complete array per pass, capped at 50 cases |
+| Login/logout | None | JavaScript compares the demo credentials and remembers the session. |
+| Register | Linked list + queue | Create one complaint, append it to the list, enqueue its pointer in the selected queue. |
+| View all | Linked list | Start at head and follow next until null. |
+| Search complaint ID | BST | Compare with current node, move left or right until found. |
+| Search transaction ID | Hash table | Compute a bucket and compare the keys in that chain. |
+| Process next | Queue + stack | Dequeue urgent first, otherwise routine; push old status and set Under Review. |
+| Approve/reject | Stack | Locate record by its sequential ID in an ordinary pointer array; push old status and set result. |
+| Undo | Stack (and queue if needed) | Pop last status, restore note and time; if Registered, restore the case to its original queue position. |
+| Reports / CSV | Insertion sort | Collect pointers from the list, insertion-sort by amount; JavaScript exports the ordered records. |
+| Dashboard | Linked list + queues | Read records and queue sizes; JS draws graphs. |
 
-Memory is O(n + e), where e includes recorded audit events and status snapshots; a report temporarily uses O(n) extra pointer storage. Recursive BST traversal/destruction uses O(h) call stack. The browser receives full snapshots, so HTTP serialization and rendering add traversal/output costs beyond the core DSA operation itself. All node owners delete their nodes; BST nodes hold non-owning complaint pointers. Copying owner classes is disabled to prevent accidental double deletion.
+## Six concepts
 
-## 3. API map
+1. **Singly linked list**: Each Complaint has a `next` pointer. `ComplaintList::append` adds at the tail; the master list owns the records. `records[id - 1001]` is a simple fixed pointer array for direct updates, not a search algorithm.
+2. **Queue**: `IdQueue::enqueue` adds at the rear, `dequeue` removes the front. Two independent FIFO queues give urgent cases priority. The queue contains complaint pointers, so processing does not search the BST again. Undo uses `restore` to return a registered complaint to its original arrival order.
+3. **Stack**: `StatusStack` is a two-element array, with `top = -1` at first. Push increments top, pop returns the top item and decrements top. There can only be two forward status transitions, Registered -> Under Review -> Resolved/Rejected. Undo pops one and allows it to be performed again. Previous note and timestamp are also restored. The ordinary activity log is stored separately in a vector for display, not used as the assessed stack.
+4. **BST**: `insertTree` recursively inserts a pointer to an existing complaint; `ComplaintBST::search` visits the root and chooses the left or right child. `syncTree` inserts any new records not yet indexed when search or the website's tree snapshot is requested. The 12 demo records are inserted in mixed order so the initial tree is readable. Later sequential IDs may skew it. In-order traversal (left, root, right) lists sorted IDs.
+5. **Hashing**: `TransactionHash::hash` computes `h = (h * 31 + character) % 101` for uppercase transaction references. A bucket is a linked chain. `lookup` checks each key in the selected chain; equal references can have multiple complaints. `syncHash` only adds new records when hash lookup is requested. Hashing is a minor search feature, not password security.
+6. **Insertion sort**: `collect` copies pointers (not the complaints) from the linked list to an array. `insertionPass` takes the key and shifts smaller amounts to the right. Equal amounts keep their original order. The website animates the same C++ passes, not a separate JS sort.
 
-| HTTP | Path | Purpose |
-|---|---|---|
-| GET | `/api/state` | List traversal, tree shape, queues, stack and audit contents |
-| GET | `/api/search?id=PF-1005` | BST lookup with comparison path |
-| GET | `/api/report` | Stable sorted ID array, comparisons and shifts |
-| GET | `/api/report?trace=1` | Insertion sort frames |
-| POST | `/api/register` | customer, txnId, amount, issue, urgency |
-| POST | `/api/process` | Process next queued case |
-| POST | `/api/resolve` | id, outcome, note |
-| POST | `/api/undo` | id |
-| POST | `/api/reset` | Restore fictional sample dataset |
+## Complexity (algorithm work, excluding HTTP, formatting and audit logging)
 
-POST uses `application/x-www-form-urlencoded` and `X-PayFix-Request: 1`. Responses are JSON. The local server serves only explicit known static files; it validates localhost Host and rejects cross-origin mutation requests. These are demo safeguards, not production security or real authentication.
+| Operation | Time |
+|---|---|
+| Linked-list append | O(1) |
+| List traversal | O(n) |
+| Registration | O(1) after validation, before deferred index updates |
+| Queue enqueue/dequeue; process next | O(1) |
+| Resolution | O(1) for array lookup and stack push |
+| Undo | O(1), or O(q) when reinserting into a waiting queue of q cases |
+| BST search / insertion | O(h), worst O(n); deferred insertion of unindexed cases adds its own cost |
+| Hash lookup | O(L + k) for bounded-length key comparisons, L is key length and k is bucket chain length; first lookup after additions also indexes those records |
+| Insertion sort | O(n) best, O(n^2) average/worst |
 
-## 4. Recommended viva demonstration (5–7 minutes)
+There are still at most 500 complaints and the animation limit is 50. The array stack has only two snapshots because the allowed workflow has only two forward transitions. Audit storage can grow with actions. The full state response includes a tree snapshot, so refreshing the UI after registration may trigger deferred BST insertions. Do not claim the complete browser request is O(1).
 
-1. Start the server and enter the demo account. Explain the dashboard's counts and graphs are calculated from the actual data.
-2. Open Register Complaint. Register an urgent ATM failure and a routine duplicate charge using fictional customer names. Show the generated IDs.
-3. Open DSA Visualizer > Linked list to see the new tail nodes, then FIFO queues to see the IDs in their assigned queue. Select Process next: the urgent front is served first, including existing sample cases.
-4. Use Search Complaint, for example `PF-1008`. Show the actual BST path and comparison count. Search `PF-9999` to demonstrate a miss.
-5. Open an Under Review case, approve the simulated refund with a note, inspect the history stack, then Undo. Show the status restored, and the Undo event retained in the audit log. Undo again if appropriate to restore it to its queue.
-6. Open Reports, explain stable descending insertion sort, and use the DSA Visualizer's Insertion sort tab. Click Next pass and Play to demonstrate the sorted prefix and cumulative comparison/shift counters.
-7. End by explaining the unbalanced BST worst case, in-memory storage, and no real transactions.
+## Viva demonstration
 
-## 5. Key viva questions
+1. Login with `demo` / `payfix`. Register one routine and one urgent complaint. Show the list and queues.
+2. Use Process next to show urgent-first FIFO. Open the complaint and approve or reject it with a note.
+3. Click Undo twice to show stack pop and queue restoration. The activity log remains.
+4. Search a complaint ID and explain the actual highlighted BST path.
+5. Search `TXN-5248` in the small transaction lookup section; explain the hash bucket and chaining.
+6. Open Reports, then the insertion-sort animation and explain one key and shift. Export CSV if requested.
 
-- Why both a list and BST? The list owns records and preserves registration order; the BST indexes the same records by ID without duplicating them.
-- Why two FIFO queues instead of a priority heap? The syllabus scope allows ordinary FIFO queues; urgency is binary, so two queues implement urgent-first selection in O(1).
-- How does Undo work? It pops a previous snapshot, restores status/note/time, and restores FIFO placement only when Registered is restored.
-- Is BST lookup always O(log n)? No. Height determines lookup cost; a skewed tree is O(n).
-- Why insertion sort? It is a simple stable course algorithm suitable for small datasets, and its passes are easy to visualize.
-- Are JavaScript charts the DSA implementation? No. The C++ backend performs the assessed operations; the GUI draws the results.
-- Is PayFix a real banking application? No. It is a localhost educational simulation with fictional records.
+The login is a shared educational demo, not separate customer/admin accounts. All data is in memory; no real banking or refunds occur. The design is unchanged.
